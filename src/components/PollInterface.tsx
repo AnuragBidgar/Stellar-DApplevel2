@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useWallet } from '../context/WalletProvider';
-import { BarChart3, Fingerprint, Loader2, CheckCircle2, XCircle, ExternalLink } from 'lucide-react';
+import { Fingerprint, Loader2, CheckCircle2, XCircle, ExternalLink } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 interface PollData {
@@ -10,7 +10,7 @@ interface PollData {
 }
 
 export const PollInterface: React.FC = () => {
-  const { address, isConnected, connect, setError } = useWallet();
+  const { isConnected, setError } = useWallet();
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [status, setStatus] = useState<'idle' | 'pending' | 'success' | 'error'>('idle');
   const [txHash, setTxHash] = useState<string | null>(null);

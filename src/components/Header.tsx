@@ -1,6 +1,6 @@
 import React from 'react';
 import { useWallet } from '../context/WalletProvider';
-import { Wallet, LogOut, CheckCircle, AlertCircle } from 'lucide-react';
+import { Wallet, CheckCircle, AlertCircle } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const { address, connect, isConnected, error } = useWallet();

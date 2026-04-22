@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { isConnected, getAddress, setAllowed, signTransaction } from '@stellar/freighter-api';
+import { isConnected, getAddress, setAllowed } from '@stellar/freighter-api';
 
 interface WalletContextType {
   address: string | null;
@@ -24,10 +24,12 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const checkConnection = async () => {
     try {
-      const connected = await isConnected();
-      setConnected(connected);
-      if (connected) {
-        const addr = await getAddress();
+      const result = await isConnected();
+      const isConn = typeof result === 'boolean' ? result : result.isConnected;
+      setConnected(isConn);
+      if (isConn) {
+        const addrResult = await getAddress();
+        const addr = typeof addrResult === 'string' ? addrResult : addrResult.address;
         if (addr) setAddress(addr);
       }
     } catch (err) {
@@ -38,7 +40,8 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const connect = async () => {
     setError(null);
     try {
-      const hasFreighter = await isConnected();
+      const result = await isConnected();
+      const hasFreighter = typeof result === 'boolean' ? result : result.isConnected;
       if (!hasFreighter) {
         // Error Type 1: Wallet Not Installed
         setError("Freighter wallet not found. Please install the extension.");
@@ -46,12 +49,11 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return;
       }
 
-      const allowed = await setAllowed();
-      if (allowed) {
-        const addr = await getAddress();
-        setAddress(addr);
-        setConnected(true);
-      }
+      await setAllowed();
+      const addrResult = await getAddress();
+      const addr = typeof addrResult === 'string' ? addrResult : addrResult.address;
+      setAddress(addr);
+      setConnected(true);
     } catch (err: any) {
       // Error Type 2: Connection Rejected
       setError(err.message || "Failed to connect to wallet.");
