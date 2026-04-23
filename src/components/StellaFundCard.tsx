@@ -4,8 +4,11 @@ import { TransactionOverlay } from './TransactionOverlay';
 import type { TxStep } from './TransactionOverlay';
 import { Globe2, Users, Coins, ArrowRight, Sparkles, Key } from 'lucide-react';
 
+import { TransactionBuilder, Networks, Horizon, Operation } from '@stellar/stellar-sdk';
+import { signTransaction } from '@stellar/freighter-api';
+
 export const StellaFundCard: React.FC = () => {
-  const { isConnected, connect } = useWallet();
+  const { isConnected, connect, address } = useWallet();
   const [txStep, setTxStep] = useState<TxStep>('idle');
   const [error, setError] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
@@ -17,7 +20,7 @@ export const StellaFundCard: React.FC = () => {
   const percentage = Math.round((currentFunds / goal) * 100);
 
   const handleDonate = async () => {
-    if (!isConnected) {
+    if (!isConnected || !address) {
       await connect();
       return;
     }
@@ -27,20 +30,56 @@ export const StellaFundCard: React.FC = () => {
     setTxHash(null);
 
     try {
-      // Step 1: Simulated Wait for Wallet Signature
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      const server = new Horizon.Server("https://horizon-testnet.stellar.org");
       
-      // Step 2: Transition to Broadcasting
-      setTxStep('broadcast');
-      await new Promise(resolve => setTimeout(resolve, 2500));
+      let accountResponse;
+      try {
+        accountResponse = await server.loadAccount(address);
+      } catch (err: any) {
+        if (err.response?.status === 404) {
+          throw new Error("Account not found on Testnet. Please fund your wallet using the Stellar Friendbot.");
+        }
+        throw err;
+      }
+      
+      const transaction = new TransactionBuilder(accountResponse, {
+        fee: "1000",
+        networkPassphrase: Networks.TESTNET, // "Test SDF Network ; September 2015"
+      })
+        .addOperation(Operation.bumpSequence({
+          bumpTo: (BigInt(accountResponse.sequence) + BigInt(1)).toString(),
+        }))
+        .setTimeout(60)
+        .build();
 
-      // Step 3: Confirmation
-      setTxHash("f7a8...c2d9"); // Mock Hash
+      const xdr = transaction.toXDR();
+
+      setTxStep('sign');
+
+      // Freighter API v6+: throws on error, returns { signedTxXdr: string } on success
+      const resultObj = await signTransaction(xdr, {
+        networkPassphrase: Networks.TESTNET, // "Test SDF Network ; September 2015"
+      });
+
+      // v6 always returns an object with signedTxXdr
+      const signedXdr: string = (resultObj as any).signedTxXdr ?? (resultObj as any);
+      if (!signedXdr || typeof signedXdr !== 'string') {
+        throw new Error("Transaction signature failed or was cancelled.");
+      }
+
+      setTxStep('broadcast');
+
+      // Stellar SDK v15: submitTransaction requires a parsed Transaction object, not raw XDR
+      const signedTx = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
+      const submissionResult = await server.submitTransaction(signedTx);
+
+      setTxHash(submissionResult.hash);
       setTxStep('confirm');
 
     } catch (err: any) {
       setTxStep('error');
-      setError(err.message || "Transaction rejected by network.");
+      const msg = err.message || "Stellar network error.";
+      setError(msg);
     }
   };
 

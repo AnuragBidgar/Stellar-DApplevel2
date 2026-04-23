@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Rust/Soroban build artifacts
+target/
+contracts/poll/target/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
